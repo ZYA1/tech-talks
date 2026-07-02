@@ -1,0 +1,1358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Group Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0B1A3B;color:#fff;min-height:100vh}
+:root{
+  --navy:#0B1A3B;--navy2:#122247;--navy3:#1A3264;--navy4:#1F3C7A;
+  --blue:#2563EB;--blue2:#3B82F6;--blue3:#60A5FA;
+  --gold:#F59E0B;--red:#EF4444;--green:#22C55E;--muted:#64748B;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --card:rgba(255,255,255,0.04);--card2:rgba(255,255,255,0.07)
+}
+
+/* ── TOP BAR ── */
+.topbar{background:var(--navy2);border-bottom:1px solid var(--border2);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:52px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-dot{width:10px;height:10px;border-radius:50%;background:var(--blue2)}
+.logo-text{font-size:14px;font-weight:600;letter-spacing:.3px;color:#E2E8FF}
+.logo-sub{font-size:11px;color:var(--muted);margin-left:4px}
+.tabs{display:flex;gap:2px;background:rgba(0,0,0,.2);border-radius:8px;padding:4px}
+.tab{padding:6px 18px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;color:#94A3B8;transition:all .18s;border:none;background:transparent}
+.tab.active{background:var(--blue);color:#fff}
+.tab:not(.active):hover{background:rgba(255,255,255,.06);color:#CBD5E1}
+.topbar-right{font-size:11px;color:var(--muted)}
+
+/* ── FILTER BAR ── */
+.filterbar{background:var(--navy3);border-bottom:1px solid var(--border);padding:9px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.filter-group{display:flex;align-items:center;gap:8px}
+.filter-label{font-size:11px;color:#94A3B8;font-weight:500;white-space:nowrap}
+.fbtn{padding:4px 13px;border-radius:5px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border2);color:#94A3B8;background:transparent;transition:all .15s}
+.fbtn.active{background:var(--blue);color:#fff;border-color:var(--blue2)}
+.fbtn:not(.active):hover{background:rgba(255,255,255,.07);color:#CBD5E1}
+.sep{width:1px;height:18px;background:var(--border2)}
+.kpi-toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:#94A3B8;cursor:pointer;padding:4px 12px;border-radius:5px;border:1px solid var(--border2);background:transparent;transition:all .15s}
+.kpi-toggle.active{background:rgba(37,99,235,.2);color:#93C5FD;border-color:rgba(37,99,235,.4)}
+.kpi-toggle:not(.active):hover{background:rgba(255,255,255,.05)}
+
+/* ── PAGES ── */
+.page{display:none;padding:18px 24px 28px}
+.page.active{display:block}
+
+/* ── KPI CARDS ── */
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.kpi-card{background:var(--navy2);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;cursor:default}
+.kpi-card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent,var(--blue))}
+.kpi-label{font-size:10px;color:#64748B;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.kpi-value{font-size:22px;font-weight:600;color:#F1F5F9;line-height:1;margin-bottom:5px}
+.kpi-meta{display:flex;align-items:center;gap:5px;font-size:11px}
+.kpi-delta{font-weight:600}
+.kpi-delta.pos{color:var(--green)}
+.kpi-delta.neg{color:var(--red)}
+.kpi-plan{color:#475569;font-size:10px}
+
+/* ── SECTION LABEL ── */
+.section-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;margin-top:4px}
+.section-label{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#475569;font-weight:600}
+.section-line{flex:1;height:1px;background:var(--border)}
+
+/* ── CHART GRID ── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.grid32{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px}
+.card{background:var(--navy2);border:1px solid var(--border2);border-radius:10px;padding:16px}
+.card.span2{grid-column:span 2}
+.card-title{font-size:11px;font-weight:600;color:#94A3B8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.card-badge{font-size:9px;padding:2px 8px;border-radius:4px;background:rgba(37,99,235,.2);color:#93C5FD;font-weight:500;text-transform:none;letter-spacing:0}
+
+/* ── BAR CHART (horizontal) ── */
+.hbar-list{display:flex;flex-direction:column;gap:8px}
+.hbar-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.hbar-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hbar-lbl.sm{width:72px}
+.hbar-track{flex:1;height:16px;background:rgba(255,255,255,.05);border-radius:4px;position:relative;overflow:hidden}
+.hbar-fill{height:100%;border-radius:4px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.hbar-plan{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.5);z-index:2}
+.hbar-val{width:52px;text-align:right;flex-shrink:0;font-weight:600;font-size:10.5px}
+.hbar-delta{width:46px;text-align:right;flex-shrink:0;font-size:10px}
+
+/* ── DOT PLOT ── */
+.dot-list{display:flex;flex-direction:column;gap:9px}
+.dot-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.dot-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dot-track{flex:1;height:20px;position:relative}
+.dot-line{position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(255,255,255,.1);transform:translateY(-50%)}
+.dot-p{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#475569;transform:translate(-50%,-50%)}
+.dot-a{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--navy2)}
+.dot-val{width:52px;text-align:right;font-weight:600;flex-shrink:0;font-size:10.5px}
+
+/* ── GROUP SUMMARY PILLS ── */
+.grp-pills{display:flex;gap:8px;margin-bottom:14px}
+.grp-pill{flex:1;background:var(--navy3);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;text-align:center}
+.grp-pill-name{font-size:10px;color:#60A5FA;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.grp-pill-ci{font-size:20px;font-weight:700;line-height:1;margin-bottom:3px}
+.grp-pill-delta{font-size:10px;color:#64748B}
+
+/* ── WATERFALL / DIVERGING ── */
+.divbar-list{display:flex;flex-direction:column;gap:7px}
+.divbar-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.divbar-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.divbar-track{flex:1;height:16px;position:relative;display:flex;align-items:center}
+.divbar-center{position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.15)}
+.divbar-fill{position:absolute;height:100%;border-radius:3px;max-width:48%}
+.divbar-fill.pos{left:50%}
+.divbar-fill.neg{right:50%}
+.divbar-val{width:52px;text-align:right;font-weight:600;flex-shrink:0;font-size:10.5px}
+
+/* ── STACKED SPLIT ── */
+.split-list{display:flex;flex-direction:column;gap:8px}
+.split-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.split-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.split-track{flex:1;height:16px;border-radius:4px;overflow:hidden;display:flex}
+.split-hr{height:100%;background:#2563EB}
+.split-nhr{flex:1;background:#3B82F6}
+.split-pct{width:52px;text-align:right;font-size:10px;color:#64748B;flex-shrink:0}
+
+/* ── SCATTER ── */
+.scatter-wrap{position:relative;height:220px;border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.scatter-ql{position:absolute;font-size:9px;color:rgba(255,255,255,.2);padding:4px}
+.scatter-ax{position:absolute;font-size:9px;color:#475569}
+.s-dot{position:absolute;border-radius:50%;transform:translate(-50%,-50%);cursor:pointer;transition:transform .15s,opacity .15s}
+.s-dot:hover{transform:translate(-50%,-50%) scale(1.5);z-index:10}
+.s-crossh{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.1)}
+.s-crossv{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.1)}
+.s-tip{position:absolute;background:#1E293B;border:1px solid var(--border2);border-radius:6px;padding:6px 9px;font-size:10px;color:#CBD5E1;pointer-events:none;z-index:20;white-space:nowrap;display:none}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:10.5px}
+thead th{background:var(--navy3);color:#64748B;font-weight:600;padding:9px 10px;text-align:right;font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border2);white-space:nowrap}
+thead th:first-child,thead th:nth-child(2){text-align:left}
+tbody td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;color:#CBD5E1}
+tbody td:first-child,tbody td:nth-child(2){text-align:left}
+tbody tr:hover td{background:rgba(255,255,255,.03)}
+.pill{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.pill.A{background:rgba(37,99,235,.2);color:#93C5FD}
+.pill.B{background:rgba(34,197,94,.15);color:#86EFAC}
+.pill.C{background:rgba(245,158,11,.15);color:#FCD34D}
+.pos-val{color:var(--green);font-weight:600}
+.neg-val{color:var(--red);font-weight:600}
+.neu-val{color:#64748B}
+
+/* ── LEGEND ── */
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.leg{display:flex;align-items:center;gap:5px;font-size:10px;color:#64748B}
+.leg-box{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── CI STATUS ── */
+.ci-ok{color:var(--green)}
+.ci-warn{color:var(--gold)}
+.ci-bad{color:var(--red)}
+
+/* ── PAGE 2 ── */
+.p2grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+
+/* ── TOOLTIP ── */
+.tooltip{display:none}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+
+/* ── CSV UPLOAD ── */
+.upload-bar{background:#0D2137;border-bottom:1px solid var(--border2);padding:8px 24px;display:flex;align-items:center;gap:12px}
+.upload-btn{display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px dashed rgba(59,130,246,.5);color:#60A5FA;background:rgba(37,99,235,.08);transition:all .2s}
+.upload-btn:hover{background:rgba(37,99,235,.18);border-color:#3B82F6}
+.upload-btn svg{width:14px;height:14px;flex-shrink:0}
+.upload-status{font-size:11px;color:#475569}
+.upload-status.ok{color:#22C55E}
+.upload-status.err{color:#EF4444}
+.upload-hint{font-size:10px;color:#334155;margin-left:auto}
+#csv-input{display:none}
+
+/* ── UPLOAD OVERLAY (shown when no data loaded yet) ── */
+.upload-overlay{position:fixed;inset:0;background:rgba(7,15,35,.92);z-index:100;display:flex;align-items:center;justify-content:center}
+.upload-overlay.hidden{display:none}
+.upload-card{background:#122247;border:1px solid var(--border2);border-radius:16px;padding:40px 48px;text-align:center;max-width:420px}
+.upload-card h2{font-size:18px;font-weight:600;color:#E2E8FF;margin-bottom:8px}
+.upload-card p{font-size:12px;color:#475569;margin-bottom:28px;line-height:1.6}
+.upload-card-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;background:var(--blue);color:#fff;transition:background .2s}
+.upload-card-btn:hover{background:#1D4ED8}
+.upload-card-btn svg{width:16px;height:16px}
+.upload-or{font-size:11px;color:#334155;margin:16px 0}
+.upload-demo{font-size:11px;color:#3B82F6;cursor:pointer;text-decoration:underline;background:none;border:none}
+.upload-demo:hover{color:#60A5FA}
+.col-map{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:12px 16px;text-align:left;margin-top:20px;font-size:10px;color:#475569;line-height:1.8}
+.col-map b{color:#64748B}
+</style>
+</head>
+<body>
+
+<!-- UPLOAD OVERLAY (shown on first load) -->
+<div class="upload-overlay" id="upload-overlay">
+  <div class="upload-card">
+    <h2>Load your data</h2>
+    <p>Upload the <strong style="color:#CBD5E1">_CLEANED.csv</strong> file generated by the cleaning script.<br>Your data never leaves your browser.</p>
+    <label class="upload-card-btn" for="csv-input-overlay">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Choose CSV file
+    </label>
+    <input type="file" id="csv-input-overlay" accept=".csv" style="display:none" onchange="loadCSV(this)">
+    <div class="col-map">
+      <b>Expected CSV columns (from clean_real_data.py):</b><br>
+      Group · Country · Manager · HR_Actual_5M · HR_Budget_5M · HR_Delta<br>
+      FTE_Actual · FTE_Budget · NonHR_Actual_5M · NonHR_Budget_5M<br>
+      Rev_Actual_5M · Rev_Planned_5M · HR_CI_Actual_5M · HR_CI_Planned_5M<br>
+      Total_CI_Actual_5M · Total_CI_Planned_5M · CI_Target · …
+    </div>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <span class="logo-text">Group Performance Dashboard</span>
+    <span class="logo-sub">— 5-Month Cumulative · All figures in €K</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchPage(0)">Executive Overview</button>
+    <button class="tab" onclick="switchPage(1)">Country Detail</button>
+  </div>
+  <div class="topbar-right" id="topbar-count">15 Countries · Groups A B C</div>
+</div>
+
+<!-- UPLOAD BAR -->
+<div class="upload-bar">
+  <label class="upload-btn" for="csv-input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Load CSV
+  </label>
+  <input type="file" id="csv-input" accept=".csv" onchange="loadCSV(this)">
+  <span class="upload-status" id="upload-status">Demo data loaded — upload your _CLEANED.csv to replace</span>
+  <button id="export-btn" onclick="exportWithData()" style="
+    display:none;margin-left:12px;padding:6px 14px;border-radius:6px;font-size:11px;
+    font-weight:600;cursor:pointer;border:none;background:#22C55E;color:#fff;
+    display:flex;align-items:center;gap:6px;transition:background .2s">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Export with data
+  </button>
+  <span class="upload-hint">File stays in your browser · never uploaded anywhere</span>
+</div>
+
+<!-- FILTER BAR -->
+<div class="filterbar">
+  <div class="filter-group">
+    <span class="filter-label">Group</span>
+    <button class="fbtn active" onclick="setGroup('ALL',this)">All</button>
+    <button class="fbtn" onclick="setGroup('A',this)">Group A</button>
+    <button class="fbtn" onclick="setGroup('B',this)">Group B</button>
+    <button class="fbtn" onclick="setGroup('C',this)">Group C</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Country</span>
+    <select id="country-select" onchange="setCountry(this.value)" style="
+      background:transparent;border:1px solid var(--border2);border-radius:5px;
+      color:#94A3B8;font-size:11px;font-weight:500;padding:4px 10px;cursor:pointer;
+      outline:none;appearance:none;-webkit-appearance:none;
+      background-image:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22 viewBox=%220 0 10 6%22><path fill=%22%2364748B%22 d=%22M0 0l5 6 5-6z%22/></svg>');
+      background-repeat:no-repeat;background-position:right 8px center;padding-right:24px;
+      min-width:130px;">
+      <option value="ALL" style="background:#1A3264">All Countries</option>
+    </select>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Cost Intensity</span>
+    <button class="kpi-toggle active" id="btn-hr" onclick="setCIMode('hr',this)">HR CI</button>
+    <button class="kpi-toggle" id="btn-tot" onclick="setCIMode('total',this)">Total CI</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group" style="margin-left:auto">
+    <span class="filter-label" style="color:#475569">◉ Green = below plan &nbsp;|&nbsp; ◉ Red = above plan</span>
+  </div>
+</div>
+
+<!-- PAGE 1: EXECUTIVE OVERVIEW -->
+<div class="page active" id="page0">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <!-- ROW 1 -->
+  <div class="grid3">
+    <!-- CI vs Plan -->
+    <div class="card">
+      <div class="card-title">Cost Intensity vs Plan — by Country <span class="card-badge" id="ci-badge">HR CI %</span></div>
+      <div class="hbar-list" id="ci-bars"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-box" style="background:#2563EB"></div>Actual CI %</div>
+        <div class="leg"><div class="leg-box" style="background:rgba(255,255,255,.4)"></div>Planned CI % (marker)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--green)"></div>Below plan</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--red)"></div>Above plan</div>
+      </div>
+    </div>
+    <!-- Revenue dot plot -->
+    <div class="card">
+      <div class="card-title">Revenue — Actual vs Planned <span class="card-badge">€K</span></div>
+      <div class="dot-list" id="rev-dots"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-dot" style="background:#3B82F6"></div>Actual</div>
+        <div class="leg"><div class="leg-dot" style="background:#475569"></div>Planned</div>
+      </div>
+    </div>
+    <!-- Group summary -->
+    <div class="card">
+      <div class="card-title">Group CI Summary <span class="card-badge" id="grp-ci-badge">HR CI</span></div>
+      <div class="grp-pills" id="grp-pills"></div>
+      <div class="card-title" style="margin-bottom:8px">FTE — Actual vs Planned</div>
+      <div class="hbar-list" id="fte-bars"></div>
+    </div>
+  </div>
+
+  <!-- ROW 2 -->
+  <div class="grid2">
+    <!-- Cost breakdown -->
+    <div class="card">
+      <div class="card-title">Cost Breakdown — HR vs Non-HR by Group <span class="card-badge">€K</span></div>
+      <div id="cost-breakdown"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-box" style="background:#1D4ED8"></div>HR Cost — Actual</div>
+        <div class="leg"><div class="leg-box" style="background:#3B82F6"></div>Non-HR Cost — Actual</div>
+        <div class="leg"><div class="leg-box" style="background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4)"></div>Total Planned</div>
+      </div>
+    </div>
+    <!-- Scatter -->
+    <div class="card">
+      <div class="card-title">CI Performance Matrix <span class="card-badge">Bubble = Revenue size</span></div>
+      <div class="scatter-wrap" id="scatter">
+        <div class="scatter-ql" style="top:4px;left:4px;color:rgba(239,68,68,.35)">High CI · Low Rev</div>
+        <div class="scatter-ql" style="top:4px;right:4px;color:rgba(245,158,11,.35)">High CI · High Rev</div>
+        <div class="scatter-ql" style="bottom:4px;left:4px;color:rgba(100,116,139,.5)">Low CI · Low Rev</div>
+        <div class="scatter-ql" style="bottom:4px;right:4px;color:rgba(34,197,94,.45)">Low CI · High Rev ✓</div>
+        <div class="s-tip" id="scatter-tip"></div>
+      </div>
+      <div class="legend" id="scatter-leg"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PAGE 2: COUNTRY DETAIL -->
+<div class="page" id="page1">
+  <div class="p2grid">
+    <!-- CI Detail -->
+    <div class="card">
+      <div class="card-title">HR CI & Total CI — Actual vs Planned (%)</div>
+      <div id="p2-ci"></div>
+    </div>
+    <!-- Rev delta -->
+    <div class="card">
+      <div class="card-title">Revenue Delta — Actual vs Planned <span class="card-badge">€K</span></div>
+      <div class="divbar-list" id="p2-rev"></div>
+    </div>
+    <!-- Cost split -->
+    <div class="card">
+      <div class="card-title">HR vs Non-HR Cost Split — Actual</div>
+      <div class="split-list" id="p2-split"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-box" style="background:#2563EB"></div>HR Cost</div>
+        <div class="leg"><div class="leg-box" style="background:#3B82F6"></div>Non-HR Cost</div>
+      </div>
+    </div>
+    <!-- FTE delta -->
+    <div class="card">
+      <div class="card-title">FTE Delta — Actual minus Planned</div>
+      <div class="divbar-list" id="p2-fte"></div>
+    </div>
+  </div>
+
+  <!-- Detail table -->
+  <div class="card">
+    <div class="card-title">Full Country Summary Table</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Grp</th><th>Country</th>
+            <th>Rev Plan</th><th>Rev Act</th><th>Rev Δ%</th>
+            <th>HR Cost Act</th><th>HR Cost Δ</th>
+            <th>Non-HR Act</th><th>Non-HR Δ</th>
+            <th>HR CI Act%</th><th>HR CI Δpp</th>
+            <th>Tot CI Act%</th><th>Tot CI Δpp</th>
+            <th>FTE Act</th><th>FTE Δ</th>
+          </tr>
+        </thead>
+        <tbody id="detail-table"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 3: SUM AUDIT -->
+<script>const _HTML_TEMPLATE = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Group Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"><\/script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Segoe UI',Arial,sans-serif;background:#0B1A3B;color:#fff;min-height:100vh}
+:root{
+  --navy:#0B1A3B;--navy2:#122247;--navy3:#1A3264;--navy4:#1F3C7A;
+  --blue:#2563EB;--blue2:#3B82F6;--blue3:#60A5FA;
+  --gold:#F59E0B;--red:#EF4444;--green:#22C55E;--muted:#64748B;
+  --border:rgba(255,255,255,0.08);--border2:rgba(255,255,255,0.14);
+  --card:rgba(255,255,255,0.04);--card2:rgba(255,255,255,0.07)
+}
+
+/* ── TOP BAR ── */
+.topbar{background:var(--navy2);border-bottom:1px solid var(--border2);padding:0 24px;display:flex;align-items:center;justify-content:space-between;height:52px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo-dot{width:10px;height:10px;border-radius:50%;background:var(--blue2)}
+.logo-text{font-size:14px;font-weight:600;letter-spacing:.3px;color:#E2E8FF}
+.logo-sub{font-size:11px;color:var(--muted);margin-left:4px}
+.tabs{display:flex;gap:2px;background:rgba(0,0,0,.2);border-radius:8px;padding:4px}
+.tab{padding:6px 18px;border-radius:6px;font-size:12px;font-weight:500;cursor:pointer;color:#94A3B8;transition:all .18s;border:none;background:transparent}
+.tab.active{background:var(--blue);color:#fff}
+.tab:not(.active):hover{background:rgba(255,255,255,.06);color:#CBD5E1}
+.topbar-right{font-size:11px;color:var(--muted)}
+
+/* ── FILTER BAR ── */
+.filterbar{background:var(--navy3);border-bottom:1px solid var(--border);padding:9px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap}
+.filter-group{display:flex;align-items:center;gap:8px}
+.filter-label{font-size:11px;color:#94A3B8;font-weight:500;white-space:nowrap}
+.fbtn{padding:4px 13px;border-radius:5px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border2);color:#94A3B8;background:transparent;transition:all .15s}
+.fbtn.active{background:var(--blue);color:#fff;border-color:var(--blue2)}
+.fbtn:not(.active):hover{background:rgba(255,255,255,.07);color:#CBD5E1}
+.sep{width:1px;height:18px;background:var(--border2)}
+.kpi-toggle{display:flex;align-items:center;gap:6px;font-size:11px;color:#94A3B8;cursor:pointer;padding:4px 12px;border-radius:5px;border:1px solid var(--border2);background:transparent;transition:all .15s}
+.kpi-toggle.active{background:rgba(37,99,235,.2);color:#93C5FD;border-color:rgba(37,99,235,.4)}
+.kpi-toggle:not(.active):hover{background:rgba(255,255,255,.05)}
+
+/* ── PAGES ── */
+.page{display:none;padding:18px 24px 28px}
+.page.active{display:block}
+
+/* ── KPI CARDS ── */
+.kpi-row{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.kpi-card{background:var(--navy2);border:1px solid var(--border2);border-radius:10px;padding:14px 16px;position:relative;overflow:hidden;cursor:default}
+.kpi-card::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:var(--accent,var(--blue))}
+.kpi-label{font-size:10px;color:#64748B;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px}
+.kpi-value{font-size:22px;font-weight:600;color:#F1F5F9;line-height:1;margin-bottom:5px}
+.kpi-meta{display:flex;align-items:center;gap:5px;font-size:11px}
+.kpi-delta{font-weight:600}
+.kpi-delta.pos{color:var(--green)}
+.kpi-delta.neg{color:var(--red)}
+.kpi-plan{color:#475569;font-size:10px}
+
+/* ── SECTION LABEL ── */
+.section-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;margin-top:4px}
+.section-label{font-size:10px;text-transform:uppercase;letter-spacing:.7px;color:#475569;font-weight:600}
+.section-line{flex:1;height:1px;background:var(--border)}
+
+/* ── CHART GRID ── */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:14px;margin-bottom:14px}
+.grid32{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-bottom:14px}
+.card{background:var(--navy2);border:1px solid var(--border2);border-radius:10px;padding:16px}
+.card.span2{grid-column:span 2}
+.card-title{font-size:11px;font-weight:600;color:#94A3B8;text-transform:uppercase;letter-spacing:.5px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+.card-badge{font-size:9px;padding:2px 8px;border-radius:4px;background:rgba(37,99,235,.2);color:#93C5FD;font-weight:500;text-transform:none;letter-spacing:0}
+
+/* ── BAR CHART (horizontal) ── */
+.hbar-list{display:flex;flex-direction:column;gap:8px}
+.hbar-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.hbar-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.hbar-lbl.sm{width:72px}
+.hbar-track{flex:1;height:16px;background:rgba(255,255,255,.05);border-radius:4px;position:relative;overflow:hidden}
+.hbar-fill{height:100%;border-radius:4px;transition:width .5s cubic-bezier(.4,0,.2,1)}
+.hbar-plan{position:absolute;top:0;bottom:0;width:2px;background:rgba(255,255,255,.5);z-index:2}
+.hbar-val{width:52px;text-align:right;flex-shrink:0;font-weight:600;font-size:10.5px}
+.hbar-delta{width:46px;text-align:right;flex-shrink:0;font-size:10px}
+
+/* ── DOT PLOT ── */
+.dot-list{display:flex;flex-direction:column;gap:9px}
+.dot-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.dot-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dot-track{flex:1;height:20px;position:relative}
+.dot-line{position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(255,255,255,.1);transform:translateY(-50%)}
+.dot-p{position:absolute;top:50%;width:7px;height:7px;border-radius:50%;background:#475569;transform:translate(-50%,-50%)}
+.dot-a{position:absolute;top:50%;width:9px;height:9px;border-radius:50%;transform:translate(-50%,-50%);border:2px solid var(--navy2)}
+.dot-val{width:52px;text-align:right;font-weight:600;flex-shrink:0;font-size:10.5px}
+
+/* ── GROUP SUMMARY PILLS ── */
+.grp-pills{display:flex;gap:8px;margin-bottom:14px}
+.grp-pill{flex:1;background:var(--navy3);border:1px solid var(--border2);border-radius:8px;padding:10px 12px;text-align:center}
+.grp-pill-name{font-size:10px;color:#60A5FA;font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px}
+.grp-pill-ci{font-size:20px;font-weight:700;line-height:1;margin-bottom:3px}
+.grp-pill-delta{font-size:10px;color:#64748B}
+
+/* ── WATERFALL / DIVERGING ── */
+.divbar-list{display:flex;flex-direction:column;gap:7px}
+.divbar-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.divbar-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.divbar-track{flex:1;height:16px;position:relative;display:flex;align-items:center}
+.divbar-center{position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(255,255,255,.15)}
+.divbar-fill{position:absolute;height:100%;border-radius:3px;max-width:48%}
+.divbar-fill.pos{left:50%}
+.divbar-fill.neg{right:50%}
+.divbar-val{width:52px;text-align:right;font-weight:600;flex-shrink:0;font-size:10.5px}
+
+/* ── STACKED SPLIT ── */
+.split-list{display:flex;flex-direction:column;gap:8px}
+.split-row{display:flex;align-items:center;gap:8px;font-size:10.5px}
+.split-lbl{width:90px;color:#CBD5E1;text-align:right;flex-shrink:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.split-track{flex:1;height:16px;border-radius:4px;overflow:hidden;display:flex}
+.split-hr{height:100%;background:#2563EB}
+.split-nhr{flex:1;background:#3B82F6}
+.split-pct{width:52px;text-align:right;font-size:10px;color:#64748B;flex-shrink:0}
+
+/* ── SCATTER ── */
+.scatter-wrap{position:relative;height:220px;border:1px solid var(--border);border-radius:6px;overflow:hidden;margin-bottom:8px}
+.scatter-ql{position:absolute;font-size:9px;color:rgba(255,255,255,.2);padding:4px}
+.scatter-ax{position:absolute;font-size:9px;color:#475569}
+.s-dot{position:absolute;border-radius:50%;transform:translate(-50%,-50%);cursor:pointer;transition:transform .15s,opacity .15s}
+.s-dot:hover{transform:translate(-50%,-50%) scale(1.5);z-index:10}
+.s-crossh{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.1)}
+.s-crossv{position:absolute;top:0;bottom:0;width:1px;background:rgba(255,255,255,.1)}
+.s-tip{position:absolute;background:#1E293B;border:1px solid var(--border2);border-radius:6px;padding:6px 9px;font-size:10px;color:#CBD5E1;pointer-events:none;z-index:20;white-space:nowrap;display:none}
+
+/* ── TABLE ── */
+.tbl-wrap{overflow-x:auto;margin-top:12px}
+table{width:100%;border-collapse:collapse;font-size:10.5px}
+thead th{background:var(--navy3);color:#64748B;font-weight:600;padding:9px 10px;text-align:right;font-size:10px;text-transform:uppercase;letter-spacing:.4px;border-bottom:1px solid var(--border2);white-space:nowrap}
+thead th:first-child,thead th:nth-child(2){text-align:left}
+tbody td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:right;color:#CBD5E1}
+tbody td:first-child,tbody td:nth-child(2){text-align:left}
+tbody tr:hover td{background:rgba(255,255,255,.03)}
+.pill{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:600}
+.pill.A{background:rgba(37,99,235,.2);color:#93C5FD}
+.pill.B{background:rgba(34,197,94,.15);color:#86EFAC}
+.pill.C{background:rgba(245,158,11,.15);color:#FCD34D}
+.pos-val{color:var(--green);font-weight:600}
+.neg-val{color:var(--red);font-weight:600}
+.neu-val{color:#64748B}
+
+/* ── LEGEND ── */
+.legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}
+.leg{display:flex;align-items:center;gap:5px;font-size:10px;color:#64748B}
+.leg-box{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.leg-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+
+/* ── CI STATUS ── */
+.ci-ok{color:var(--green)}
+.ci-warn{color:var(--gold)}
+.ci-bad{color:var(--red)}
+
+/* ── PAGE 2 ── */
+.p2grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+
+/* ── TOOLTIP ── */
+.tooltip{display:none}
+
+/* scrollbar */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:rgba(255,255,255,.15);border-radius:3px}
+
+/* ── CSV UPLOAD ── */
+.upload-bar{background:#0D2137;border-bottom:1px solid var(--border2);padding:8px 24px;display:flex;align-items:center;gap:12px}
+.upload-btn{display:flex;align-items:center;gap:7px;padding:6px 14px;border-radius:6px;font-size:11px;font-weight:600;cursor:pointer;border:1px dashed rgba(59,130,246,.5);color:#60A5FA;background:rgba(37,99,235,.08);transition:all .2s}
+.upload-btn:hover{background:rgba(37,99,235,.18);border-color:#3B82F6}
+.upload-btn svg{width:14px;height:14px;flex-shrink:0}
+.upload-status{font-size:11px;color:#475569}
+.upload-status.ok{color:#22C55E}
+.upload-status.err{color:#EF4444}
+.upload-hint{font-size:10px;color:#334155;margin-left:auto}
+#csv-input{display:none}
+
+/* ── UPLOAD OVERLAY (shown when no data loaded yet) ── */
+.upload-overlay{position:fixed;inset:0;background:rgba(7,15,35,.92);z-index:100;display:flex;align-items:center;justify-content:center}
+.upload-overlay.hidden{display:none}
+.upload-card{background:#122247;border:1px solid var(--border2);border-radius:16px;padding:40px 48px;text-align:center;max-width:420px}
+.upload-card h2{font-size:18px;font-weight:600;color:#E2E8FF;margin-bottom:8px}
+.upload-card p{font-size:12px;color:#475569;margin-bottom:28px;line-height:1.6}
+.upload-card-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 28px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:none;background:var(--blue);color:#fff;transition:background .2s}
+.upload-card-btn:hover{background:#1D4ED8}
+.upload-card-btn svg{width:16px;height:16px}
+.upload-or{font-size:11px;color:#334155;margin:16px 0}
+.upload-demo{font-size:11px;color:#3B82F6;cursor:pointer;text-decoration:underline;background:none;border:none}
+.upload-demo:hover{color:#60A5FA}
+.col-map{background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:12px 16px;text-align:left;margin-top:20px;font-size:10px;color:#475569;line-height:1.8}
+.col-map b{color:#64748B}
+</style>
+</head>
+<body>
+
+<!-- UPLOAD OVERLAY (shown on first load) -->
+<div class="upload-overlay" id="upload-overlay">
+  <div class="upload-card">
+    <h2>Load your data</h2>
+    <p>Upload the <strong style="color:#CBD5E1">_CLEANED.csv</strong> file generated by the cleaning script.<br>Your data never leaves your browser.</p>
+    <label class="upload-card-btn" for="csv-input-overlay">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+      Choose CSV file
+    </label>
+    <input type="file" id="csv-input-overlay" accept=".csv" style="display:none" onchange="loadCSV(this)">
+    <div class="col-map">
+      <b>Expected CSV columns (from clean_real_data.py):</b><br>
+      Group · Country · Manager · HR_Actual_5M · HR_Budget_5M · HR_Delta<br>
+      FTE_Actual · FTE_Budget · NonHR_Actual_5M · NonHR_Budget_5M<br>
+      Rev_Actual_5M · Rev_Planned_5M · HR_CI_Actual_5M · HR_CI_Planned_5M<br>
+      Total_CI_Actual_5M · Total_CI_Planned_5M · CI_Target · …
+    </div>
+  </div>
+</div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    <span class="logo-text">Group Performance Dashboard</span>
+    <span class="logo-sub">— 5-Month Cumulative · All figures in €K</span>
+  </div>
+  <div class="tabs">
+    <button class="tab active" onclick="switchPage(0)">Executive Overview</button>
+    <button class="tab" onclick="switchPage(1)">Country Detail</button>
+  </div>
+  <div class="topbar-right" id="topbar-count">15 Countries · Groups A B C</div>
+</div>
+
+<!-- UPLOAD BAR -->
+<div class="upload-bar">
+  <label class="upload-btn" for="csv-input">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+    Load CSV
+  </label>
+  <input type="file" id="csv-input" accept=".csv" onchange="loadCSV(this)">
+  <span class="upload-status" id="upload-status">Demo data loaded — upload your _CLEANED.csv to replace</span>
+  <button id="export-btn" onclick="exportWithData()" style="
+    display:none;margin-left:12px;padding:6px 14px;border-radius:6px;font-size:11px;
+    font-weight:600;cursor:pointer;border:none;background:#22C55E;color:#fff;
+    display:flex;align-items:center;gap:6px;transition:background .2s">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Export with data
+  </button>
+  <span class="upload-hint">File stays in your browser · never uploaded anywhere</span>
+</div>
+
+<!-- FILTER BAR -->
+<div class="filterbar">
+  <div class="filter-group">
+    <span class="filter-label">Group</span>
+    <button class="fbtn active" onclick="setGroup('ALL',this)">All</button>
+    <button class="fbtn" onclick="setGroup('A',this)">Group A</button>
+    <button class="fbtn" onclick="setGroup('B',this)">Group B</button>
+    <button class="fbtn" onclick="setGroup('C',this)">Group C</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Country</span>
+    <select id="country-select" onchange="setCountry(this.value)" style="
+      background:transparent;border:1px solid var(--border2);border-radius:5px;
+      color:#94A3B8;font-size:11px;font-weight:500;padding:4px 10px;cursor:pointer;
+      outline:none;appearance:none;-webkit-appearance:none;
+      background-image:url('data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 width=%2210%22 height=%226%22 viewBox=%220 0 10 6%22><path fill=%22%2364748B%22 d=%22M0 0l5 6 5-6z%22/></svg>');
+      background-repeat:no-repeat;background-position:right 8px center;padding-right:24px;
+      min-width:130px;">
+      <option value="ALL" style="background:#1A3264">All Countries</option>
+    </select>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group">
+    <span class="filter-label">Cost Intensity</span>
+    <button class="kpi-toggle active" id="btn-hr" onclick="setCIMode('hr',this)">HR CI</button>
+    <button class="kpi-toggle" id="btn-tot" onclick="setCIMode('total',this)">Total CI</button>
+  </div>
+  <div class="sep"></div>
+  <div class="filter-group" style="margin-left:auto">
+    <span class="filter-label" style="color:#475569">◉ Green = below plan &nbsp;|&nbsp; ◉ Red = above plan</span>
+  </div>
+</div>
+
+<!-- PAGE 1: EXECUTIVE OVERVIEW -->
+<div class="page active" id="page0">
+
+  <!-- KPI CARDS -->
+  <div class="kpi-row" id="kpi-row"></div>
+
+  <!-- ROW 1 -->
+  <div class="grid3">
+    <!-- CI vs Plan -->
+    <div class="card">
+      <div class="card-title">Cost Intensity vs Plan — by Country <span class="card-badge" id="ci-badge">HR CI %</span></div>
+      <div class="hbar-list" id="ci-bars"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-box" style="background:#2563EB"></div>Actual CI %</div>
+        <div class="leg"><div class="leg-box" style="background:rgba(255,255,255,.4)"></div>Planned CI % (marker)</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--green)"></div>Below plan</div>
+        <div class="leg"><div class="leg-dot" style="background:var(--red)"></div>Above plan</div>
+      </div>
+    </div>
+    <!-- Revenue dot plot -->
+    <div class="card">
+      <div class="card-title">Revenue — Actual vs Planned <span class="card-badge">€K</span></div>
+      <div class="dot-list" id="rev-dots"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-dot" style="background:#3B82F6"></div>Actual</div>
+        <div class="leg"><div class="leg-dot" style="background:#475569"></div>Planned</div>
+      </div>
+    </div>
+    <!-- Group summary -->
+    <div class="card">
+      <div class="card-title">Group CI Summary <span class="card-badge" id="grp-ci-badge">HR CI</span></div>
+      <div class="grp-pills" id="grp-pills"></div>
+      <div class="card-title" style="margin-bottom:8px">FTE — Actual vs Planned</div>
+      <div class="hbar-list" id="fte-bars"></div>
+    </div>
+  </div>
+
+  <!-- ROW 2 -->
+  <div class="grid2">
+    <!-- Cost breakdown -->
+    <div class="card">
+      <div class="card-title">Cost Breakdown — HR vs Non-HR by Group <span class="card-badge">€K</span></div>
+      <div id="cost-breakdown"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-box" style="background:#1D4ED8"></div>HR Cost — Actual</div>
+        <div class="leg"><div class="leg-box" style="background:#3B82F6"></div>Non-HR Cost — Actual</div>
+        <div class="leg"><div class="leg-box" style="background:rgba(255,255,255,.25);border:1px solid rgba(255,255,255,.4)"></div>Total Planned</div>
+      </div>
+    </div>
+    <!-- Scatter -->
+    <div class="card">
+      <div class="card-title">CI Performance Matrix <span class="card-badge">Bubble = Revenue size</span></div>
+      <div class="scatter-wrap" id="scatter">
+        <div class="scatter-ql" style="top:4px;left:4px;color:rgba(239,68,68,.35)">High CI · Low Rev</div>
+        <div class="scatter-ql" style="top:4px;right:4px;color:rgba(245,158,11,.35)">High CI · High Rev</div>
+        <div class="scatter-ql" style="bottom:4px;left:4px;color:rgba(100,116,139,.5)">Low CI · Low Rev</div>
+        <div class="scatter-ql" style="bottom:4px;right:4px;color:rgba(34,197,94,.45)">Low CI · High Rev ✓</div>
+        <div class="s-tip" id="scatter-tip"></div>
+      </div>
+      <div class="legend" id="scatter-leg"></div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PAGE 2: COUNTRY DETAIL -->
+<div class="page" id="page1">
+  <div class="p2grid">
+    <!-- CI Detail -->
+    <div class="card">
+      <div class="card-title">HR CI & Total CI — Actual vs Planned (%)</div>
+      <div id="p2-ci"></div>
+    </div>
+    <!-- Rev delta -->
+    <div class="card">
+      <div class="card-title">Revenue Delta — Actual vs Planned <span class="card-badge">€K</span></div>
+      <div class="divbar-list" id="p2-rev"></div>
+    </div>
+    <!-- Cost split -->
+    <div class="card">
+      <div class="card-title">HR vs Non-HR Cost Split — Actual</div>
+      <div class="split-list" id="p2-split"></div>
+      <div class="legend" style="margin-top:10px">
+        <div class="leg"><div class="leg-box" style="background:#2563EB"></div>HR Cost</div>
+        <div class="leg"><div class="leg-box" style="background:#3B82F6"></div>Non-HR Cost</div>
+      </div>
+    </div>
+    <!-- FTE delta -->
+    <div class="card">
+      <div class="card-title">FTE Delta — Actual minus Planned</div>
+      <div class="divbar-list" id="p2-fte"></div>
+    </div>
+  </div>
+
+  <!-- Detail table -->
+  <div class="card">
+    <div class="card-title">Full Country Summary Table</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Grp</th><th>Country</th>
+            <th>Rev Plan</th><th>Rev Act</th><th>Rev Δ%</th>
+            <th>HR Cost Act</th><th>HR Cost Δ</th>
+            <th>Non-HR Act</th><th>Non-HR Δ</th>
+            <th>HR CI Act%</th><th>HR CI Δpp</th>
+            <th>Tot CI Act%</th><th>Tot CI Δpp</th>
+            <th>FTE Act</th><th>FTE Δ</th>
+          </tr>
+        </thead>
+        <tbody id="detail-table"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- PAGE 3: SUM AUDIT -->
+`;
+
+
+// Store the original page HTML at load time for export use
+const _SCRIPT_CONTENT = document.currentScript.textContent;
+
+// ── DATA ────────────────────────────────────────────────────────────────────
+const RAW = []; // @@RAW_DATA_MARKER@@
+
+let GROUP = 'ALL';
+let CI_MODE = 'hr';
+let COUNTRY = 'ALL';
+
+function ciAct(d){return CI_MODE==='hr'?d.hria:d.tcia}
+function ciPlan(d){return CI_MODE==='hr'?d.hrip:d.tcip}
+function ciDelta(d){return +(ciAct(d)-ciPlan(d)).toFixed(2)}
+
+// Composite key used to uniquely identify a (group, country) pair
+function countryKey(d){return d.g+'||'+d.c}
+
+// Countries whose name appears under more than one group — these need
+// disambiguation in labels (e.g. two "UK" rows in different groups)
+function duplicateCountries(){
+  const byCountry={};
+  RAW.forEach(d=>{
+    (byCountry[d.c]=byCountry[d.c]||new Set()).add(d.g);
+  });
+  return new Set(Object.keys(byCountry).filter(c=>byCountry[c].size>1));
+}
+
+// Display label for a row: "Country" normally, "Group · Country" when the
+// country name is shared across multiple groups
+function countryLabel(d){
+  return duplicateCountries().has(d.c) ? `${d.g} · ${d.c}` : d.c;
+}
+
+// data() — used for DISPLAY (charts, table, all rows visible)
+function data(){
+  let d = GROUP==='ALL'?RAW:RAW.filter(d=>d.g===GROUP);
+  if(COUNTRY!=='ALL') d=d.filter(r=>countryKey(r)===COUNTRY);
+  return d;
+}
+
+// calcData() — used for TOTALS/SUMS only
+// For group IG + country UK: only include the summary row (Manager = "NA" or "N/A" or "na")
+// All other groups/countries: include all rows
+function isUKSubRow(d){
+  if(d.g!=='IG' || !d.c.trim().toUpperCase().startsWith('UK')) return false;
+  // Only include UK* rows in group IG where Manager = "SUMMARY"
+  return d.mgr.trim().toUpperCase()!=='SUMMARY';
+}
+function calcData(){
+  return data().filter(d=>!isUKSubRow(d));
+}
+
+function updateCountryDropdown(){
+  const sel=document.getElementById('country-select');
+  const allGroups=[...new Set(RAW.map(d=>d.g))].sort();
+  const groups=GROUP==='ALL'?allGroups:[GROUP];
+  const dupSet=duplicateCountries();
+  sel.innerHTML=`<option value="ALL" style="background:#1A3264">All Countries</option>`;
+  groups.forEach(g=>{
+    const countries=RAW.filter(d=>d.g===g);
+    if(countries.length){
+      const grpOpt=document.createElement('optgroup');
+      grpOpt.label=`── Group ${g} ──`;
+      grpOpt.style.color='#64748B';
+      countries.forEach(d=>{
+        const opt=document.createElement('option');
+        opt.value=countryKey(d);
+        opt.textContent=dupSet.has(d.c)?`${g} · ${d.c}`:d.c;
+        opt.style.background='#1A3264';
+        grpOpt.appendChild(opt);
+      });
+      sel.appendChild(grpOpt);
+    }
+  });
+  sel.value=COUNTRY==='ALL'||!RAW.find(d=>countryKey(d)===COUNTRY)?'ALL':COUNTRY;
+  if(sel.value!==COUNTRY) COUNTRY='ALL';
+}
+function fmt(n,dec=1){return n==null?'—':n.toLocaleString('en',{minimumFractionDigits:dec,maximumFractionDigits:dec})}
+function fmtK(n){return '€'+(n/1000).toFixed(1)+'K'}
+function sign(n){return n>=0?'+':''}
+const GROUP_COLOR_PALETTE = ['#3B82F6','#22C55E','#F59E0B','#A855F7','#EC4899','#14B8A6'];
+function grpCol(g){
+  const groups=[...new Set(RAW.map(d=>d.g))].sort();
+  const idx=groups.indexOf(g);
+  return GROUP_COLOR_PALETTE[idx>=0?idx%GROUP_COLOR_PALETTE.length:0];
+}
+function deltaClass(n,invertGood){
+  if(Math.abs(n)<0.01) return 'neu-val';
+  const good=invertGood?(n<0):(n>=0);
+  return good?'pos-val':'neg-val';
+}
+function ciClass(d){const v=ciDelta(d);return v<=-0.01?'ci-ok':v<=0.5?'ci-warn':'ci-bad'}
+function ciColor(d){const v=ciDelta(d);return v<=-0.01?'#22C55E':v<=0.5?'#F59E0B':'#EF4444'}
+
+// ── KPI CARDS ────────────────────────────────────────────────────────────
+function renderKPIs(){
+  const D=calcData();
+  const rA=D.reduce((s,d)=>s+d.ra,0), rP=D.reduce((s,d)=>s+d.rp,0);
+  const hA=D.reduce((s,d)=>s+d.ha,0), hP=D.reduce((s,d)=>s+d.hp,0);
+  const nA=D.reduce((s,d)=>s+d.na,0), nP=D.reduce((s,d)=>s+d.np,0);
+  const fA=D.reduce((s,d)=>s+d.fa,0), fP=D.reduce((s,d)=>s+d.fp,0);
+  const tcA=hA+nA, tcP=hP+nP;
+  const avgCIA = CI_MODE==='hr' ? (rA?hA/rA*100:0) : (rA?tcA/rA*100:0);
+  const avgCIP = CI_MODE==='hr' ? (rP?hP/rP*100:0) : (rP?tcP/rP*100:0);
+  const ciD=+(avgCIA-avgCIP).toFixed(2);
+  const revD=rA-rP, hrD=hA-hP, nhrD=nA-nP, tcD=tcA-tcP, fteD=fA-fP;
+  const kpis=[
+    {lbl:'Total Revenue',val:'€'+fmt(rA/1000,0)+'K',delta:sign(revD)+fmt(revD/rP*100,1)+'%',plan:'Plan: €'+fmt(rP/1000,0)+'K',good:revD>=0,accent:'#2563EB'},
+    {lbl:'Total HR Cost',val:'€'+fmt(hA/1000,0)+'K',delta:sign(hrD)+fmt(hrD/hP*100,1)+'% vs plan',plan:'Plan: €'+fmt(hP/1000,0)+'K',good:hrD<=0,accent:'#F59E0B'},
+    {lbl:'Total Non-HR Cost',val:'€'+fmt(nA/1000,0)+'K',delta:sign(nhrD)+fmt(nhrD/nP*100,1)+'% vs plan',plan:'Plan: €'+fmt(nP/1000,0)+'K',good:nhrD<=0,accent:'#3B82F6'},
+    {lbl:'Total Cost',val:'€'+fmt(tcA/1000,0)+'K',delta:sign(tcD)+fmt(tcD/tcP*100,1)+'% vs plan',plan:'Plan: €'+fmt(tcP/1000,0)+'K',good:tcD<=0,accent:'#8B5CF6'},
+    {lbl:'Total FTE',val:fmt(fA,0),delta:sign(fteD)+fmt(fteD,0)+' vs plan',plan:'Plan: '+fmt(fP,0),good:fteD<=0,accent:'#14B8A6'},
+    {lbl:(CI_MODE==='hr'?'Avg HR CI':'Avg Total CI'),val:fmt(avgCIA,2)+'%',delta:sign(ciD)+fmt(ciD,2)+'pp vs plan',plan:'Plan: '+fmt(avgCIP,2)+'%',good:ciD<=0,accent:ciD<=0?'#22C55E':'#EF4444'},
+  ];
+  document.getElementById('kpi-row').innerHTML=kpis.map(k=>`
+    <div class="kpi-card" style="--accent:${k.accent}">
+      <div class="kpi-label">${k.lbl}</div>
+      <div class="kpi-value">${k.val}</div>
+      <div class="kpi-meta">
+        <span class="kpi-delta ${k.good?'pos':'neg'}">${k.delta}</span>
+        <span class="kpi-plan">${k.plan}</span>
+      </div>
+    </div>`).join('');
+}
+
+// ── CI BARS ──────────────────────────────────────────────────────────────
+function renderCIBars(){
+  const D=data();
+  document.getElementById('ci-badge').textContent=CI_MODE==='hr'?'HR CI %':'Total CI %';
+  const maxCI=Math.max(...D.map(d=>Math.max(ciAct(d),ciPlan(d))));
+  document.getElementById('ci-bars').innerHTML=D.map(d=>{
+    const a=ciAct(d),p=ciPlan(d),dv=ciDelta(d);
+    const wa=Math.round(a/maxCI*100),wp=Math.round(p/maxCI*100);
+    const col=ciColor(d);
+    const lbl=countryLabel(d);
+    return `<div class="hbar-row">
+      <div class="hbar-lbl" title="${lbl}">${lbl}</div>
+      <div class="hbar-track">
+        <div class="hbar-fill" style="width:${wa}%;background:${col}"></div>
+        <div class="hbar-plan" style="left:${wp}%"></div>
+      </div>
+      <div class="hbar-val" style="color:${col}">${fmt(a,1)}%</div>
+      <div class="hbar-delta ${dv<=0?'pos-val':'neg-val'}">${sign(dv)}${fmt(dv,2)}pp</div>
+    </div>`;
+  }).join('');
+}
+
+// ── REVENUE DOT PLOT ──────────────────────────────────────────────────────
+function renderRevDots(){
+  const D=data();
+  const maxR=Math.max(...D.map(d=>Math.max(d.ra,d.rp)));
+  document.getElementById('rev-dots').innerHTML=D.map(d=>{
+    const pa=Math.round(d.ra/maxR*94)+3, pp=Math.round(d.rp/maxR*94)+3;
+    const delta=d.ra-d.rp, pos=delta>=0;
+    const lbl=countryLabel(d);
+    return `<div class="dot-row">
+      <div class="dot-lbl" title="${lbl}">${lbl}</div>
+      <div class="dot-track">
+        <div class="dot-line"></div>
+        <div class="dot-p" style="left:${pp}%"></div>
+        <div class="dot-a" style="left:${pa}%;background:${pos?'#3B82F6':'#EF4444'}"></div>
+      </div>
+      <div class="dot-val" style="color:${pos?'#22C55E':'#EF4444'}">${sign(delta)}${fmtK(delta)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── GROUP PILLS ──────────────────────────────────────────────────────────
+function renderGrpPills(){
+  document.getElementById('grp-ci-badge').textContent=CI_MODE==='hr'?'HR CI':'Total CI';
+  const groups=[...new Set(RAW.map(d=>d.g))].sort();
+  const pills=groups.map(g=>{
+    const gd=RAW.filter(d=>d.g===g && !isUKSubRow(d));
+    const rA=gd.reduce((s,d)=>s+d.ra,0), rP=gd.reduce((s,d)=>s+d.rp,0);
+    const hA=gd.reduce((s,d)=>s+d.ha,0), hP=gd.reduce((s,d)=>s+d.hp,0);
+    const nA=gd.reduce((s,d)=>s+d.na,0), nP=gd.reduce((s,d)=>s+d.np,0);
+    const a = CI_MODE==='hr' ? (rA?hA/rA*100:0) : (rA?(hA+nA)/rA*100:0);
+    const p = CI_MODE==='hr' ? (rP?hP/rP*100:0) : (rP?(hP+nP)/rP*100:0);
+    const dv=+(a-p).toFixed(2);
+    const col=dv<=-0.01?'#22C55E':dv<=0.5?'#F59E0B':'#EF4444';
+    return `<div class="grp-pill">
+      <div class="grp-pill-name" style="color:${grpCol(g)}">Group ${g}</div>
+      <div class="grp-pill-ci" style="color:${col}">${fmt(a,1)}%</div>
+      <div class="grp-pill-delta" style="color:${col}">${sign(dv)}${fmt(dv,2)}pp vs plan</div>
+    </div>`;
+  });
+  document.getElementById('grp-pills').innerHTML=pills.join('');
+}
+
+// ── FTE BARS ─────────────────────────────────────────────────────────────
+function renderFTEBars(){
+  const D=data();
+  const maxF=Math.max(...D.map(d=>Math.max(d.fa,d.fp)));
+  document.getElementById('fte-bars').innerHTML=D.map(d=>{
+    const wa=Math.round(d.fa/maxF*100),wp=Math.round(d.fp/maxF*100);
+    const dv=+(d.fa-d.fp).toFixed(1);
+    const lbl=countryLabel(d);
+    return `<div class="hbar-row">
+      <div class="hbar-lbl sm" title="${lbl}">${lbl}</div>
+      <div class="hbar-track">
+        <div class="hbar-fill" style="width:${wa}%;background:#3B82F6"></div>
+        <div class="hbar-plan" style="left:${wp}%"></div>
+      </div>
+      <div class="hbar-val" style="color:#CBD5E1">${Math.round(d.fa)}</div>
+      <div class="hbar-delta ${dv<=0?'pos-val':'neg-val'}">${sign(dv)}${Math.round(dv)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── COST BREAKDOWN ────────────────────────────────────────────────────────
+function renderCostBreakdown(){
+  const D=calcData();
+  const groups=[...new Set(RAW.map(d=>d.g))].sort().filter(g=>GROUP==='ALL'||GROUP===g);
+  let html='';
+  groups.forEach(g=>{
+    const gd=D.filter(d=>d.g===g);
+    if(!gd.length) return;
+    const hrA=gd.reduce((s,d)=>s+d.ha,0), nhrA=gd.reduce((s,d)=>s+d.na,0);
+    const hrP=gd.reduce((s,d)=>s+d.hp,0), nhrP=gd.reduce((s,d)=>s+d.np,0);
+    const totA=hrA+nhrA, totP=hrP+nhrP;
+    const maxV=Math.max(totA,totP)*1.05;
+    const whr=Math.round(hrA/maxV*100), wnhr=Math.round(nhrA/maxV*100), wtp=Math.round(totP/maxV*100);
+    const tcD=totA-totP;
+    html+=`<div style="margin-bottom:14px">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px">
+        <span style="font-size:11px;font-weight:600;color:${grpCol(g)}">Group ${g}</span>
+        <span style="font-size:10px;color:${tcD<=0?'#22C55E':'#EF4444'};font-weight:600">${sign(tcD)}${fmtK(tcD)} vs plan</span>
+      </div>
+      <div style="height:20px;background:rgba(255,255,255,.05);border-radius:5px;overflow:hidden;position:relative;display:flex">
+        <div style="width:${whr}%;background:#1D4ED8;height:100%"></div>
+        <div style="width:${wnhr}%;background:#3B82F6;height:100%"></div>
+        <div style="position:absolute;top:0;bottom:0;left:${wtp}%;width:2px;background:rgba(255,255,255,.55);z-index:2"></div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:10px;color:#475569;margin-top:4px">
+        <span>HR: €${fmt(hrA/1000,0)}K &nbsp;|&nbsp; Non-HR: €${fmt(nhrA/1000,0)}K</span>
+        <span>Total: €${fmt(totA/1000,0)}K</span>
+      </div>
+    </div>`;
+  });
+  document.getElementById('cost-breakdown').innerHTML=html;
+}
+
+// ── SCATTER ───────────────────────────────────────────────────────────────
+function renderScatter(){
+  const D=data();
+  const wrap=document.getElementById('scatter');
+  // Clear ALL dynamic children (dots, labels, crosshairs)
+  wrap.querySelectorAll('.s-dot,.s-crossh,.s-crossv,.s-lbl').forEach(e=>e.remove());
+  if(!D.length) return;
+  const maxR=Math.max(...D.map(d=>d.ra));
+  const minCI=Math.min(...D.map(d=>ciAct(d)));
+  const maxCI=Math.max(...D.map(d=>ciAct(d)));
+  const rng=maxCI-minCI||1;
+  const medCI=(minCI+maxCI)/2;
+  // Crosshair lines
+  const ch=document.createElement('div'); ch.className='s-crossh';
+  ch.style.top=Math.round((1-(medCI-minCI)/rng)*88)+5+'%'; wrap.appendChild(ch);
+  const cv=document.createElement('div'); cv.className='s-crossv';
+  cv.style.left='50%'; wrap.appendChild(cv);
+  const tip=document.getElementById('scatter-tip');
+  D.forEach(d=>{
+    const x=Math.round(d.ra/maxR*88)+5;
+    const y=Math.round((1-(ciAct(d)-minCI)/rng)*82)+5;
+    const sz=8+Math.round(d.ra/maxR*8);
+    const lbl=countryLabel(d);
+    const dot=document.createElement('div');
+    dot.className='s-dot';
+    // Color by CI performance vs plan (green=good, amber=slightly over, red=bad)
+    dot.style.cssText=`left:${x}%;top:${y}%;width:${sz}px;height:${sz}px;background:${ciColor(d)};opacity:0.9;border:1.5px solid rgba(255,255,255,.3)`;
+    // Always-visible country label
+    const lblEl=document.createElement('div');
+    lblEl.className='s-lbl';
+    lblEl.style.cssText=`position:absolute;left:${x}%;top:calc(${y}% + ${sz/2+2}px);transform:translateX(-50%);font-size:9px;color:#CBD5E1;white-space:nowrap;pointer-events:none;text-shadow:0 1px 3px rgba(0,0,0,.8)`;
+    lblEl.textContent=lbl;
+    wrap.appendChild(lblEl);
+    dot.onmouseenter=function(e){
+      tip.style.display='block';
+      tip.innerHTML=`<b>${lbl}</b> <span style="color:#64748B">(Group ${d.g})</span><br>CI: ${fmt(ciAct(d),2)}% (Δ${sign(ciDelta(d))}${fmt(ciDelta(d),2)}pp)<br>Rev: €${fmt(d.ra/1000,1)}K`;
+      tip.style.left=Math.min(x,65)+'%'; tip.style.top=(y+4)+'%';
+    };
+    dot.onmouseleave=()=>tip.style.display='none';
+    wrap.appendChild(dot);
+  });
+  document.getElementById('scatter-leg').innerHTML=`<div class="legend">
+    <div class="leg"><div class="leg-dot" style="background:#22C55E"></div>Below plan (good)</div>
+    <div class="leg"><div class="leg-dot" style="background:#F59E0B"></div>Slightly above plan</div>
+    <div class="leg"><div class="leg-dot" style="background:#EF4444"></div>Above plan</div>
+  </div>`;
+}
+
+// ── PAGE 2: CI DETAIL ─────────────────────────────────────────────────────
+function renderP2CI(){
+  const D=data();
+  const maxCI=Math.max(...D.map(d=>Math.max(d.tcia,d.tcip,d.hria,d.hrip)));
+  const html=D.map(d=>{
+    const hrD=+(d.hria-d.hrip).toFixed(2), tcD=+(d.tcia-d.tcip).toFixed(2);
+    const whrA=Math.round(d.hria/maxCI*100), whrP=Math.round(d.hrip/maxCI*100);
+    const wtcA=Math.round(d.tcia/maxCI*100), wtcP=Math.round(d.tcip/maxCI*100);
+    return `<div style="margin-bottom:10px">
+      <div style="font-size:10.5px;color:#94A3B8;margin-bottom:4px;font-weight:500">${countryLabel(d)}</div>
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;font-size:10px">
+        <span style="width:32px;color:#64748B">HR CI</span>
+        <div style="flex:1;height:14px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden;position:relative">
+          <div style="width:${whrA}%;height:100%;background:${hrD<=0?'#22C55E':'#EF4444'}"></div>
+          <div style="position:absolute;top:0;bottom:0;left:${whrP}%;width:2px;background:rgba(255,255,255,.5)"></div>
+        </div>
+        <span style="width:40px;text-align:right;color:#F1F5F9;font-weight:600">${fmt(d.hria,1)}%</span>
+        <span style="width:52px;text-align:right;${hrD<=0?'color:#22C55E':'color:#EF4444'};font-weight:600">${sign(hrD)}${fmt(hrD,2)}pp</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;font-size:10px">
+        <span style="width:32px;color:#64748B">Tot CI</span>
+        <div style="flex:1;height:14px;background:rgba(255,255,255,.05);border-radius:3px;overflow:hidden;position:relative">
+          <div style="width:${wtcA}%;height:100%;background:${tcD<=0?'#2563EB':'#F59E0B'}"></div>
+          <div style="position:absolute;top:0;bottom:0;left:${wtcP}%;width:2px;background:rgba(255,255,255,.5)"></div>
+        </div>
+        <span style="width:40px;text-align:right;color:#F1F5F9;font-weight:600">${fmt(d.tcia,1)}%</span>
+        <span style="width:52px;text-align:right;${tcD<=0?'color:#22C55E':'color:#F59E0B'};font-weight:600">${sign(tcD)}${fmt(tcD,2)}pp</span>
+      </div>
+    </div>`;
+  }).join('');
+  document.getElementById('p2-ci').innerHTML=html;
+}
+
+// ── PAGE 2: REV DELTA ─────────────────────────────────────────────────────
+function renderP2Rev(){
+  const D=data();
+  const maxAbs=Math.max(...D.map(d=>Math.abs(d.ra-d.rp)))*1.1;
+  document.getElementById('p2-rev').innerHTML=D.map(d=>{
+    const dv=d.ra-d.rp, pos=dv>=0;
+    const w=Math.round(Math.abs(dv)/maxAbs*46);
+    const lbl=countryLabel(d);
+    return `<div class="divbar-row">
+      <div class="divbar-lbl" title="${lbl}">${lbl}</div>
+      <div class="divbar-track">
+        <div class="divbar-center"></div>
+        <div class="divbar-fill ${pos?'pos':'neg'}" style="width:${w}%;background:${pos?'#22C55E':'#EF4444'}"></div>
+      </div>
+      <div class="divbar-val" style="color:${pos?'#22C55E':'#EF4444'}">${sign(dv)}${fmtK(dv)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── PAGE 2: COST SPLIT ───────────────────────────────────────────────────
+function renderP2Split(){
+  const D=data();
+  document.getElementById('p2-split').innerHTML=D.map(d=>{
+    const tot=d.ha+d.na, hrPct=Math.round(d.ha/tot*100);
+    const lbl=countryLabel(d);
+    return `<div class="split-row">
+      <div class="split-lbl" title="${lbl}">${lbl}</div>
+      <div class="split-track">
+        <div class="split-hr" style="width:${hrPct}%"></div>
+        <div class="split-nhr"></div>
+      </div>
+      <div class="split-pct">${hrPct}% HR</div>
+    </div>`;
+  }).join('');
+}
+
+// ── PAGE 2: FTE DELTA ─────────────────────────────────────────────────────
+function renderP2FTE(){
+  const D=data();
+  const maxAbs=Math.max(...D.map(d=>Math.abs(d.fa-d.fp)))*1.1||1;
+  document.getElementById('p2-fte').innerHTML=D.map(d=>{
+    const dv=+(d.fa-d.fp).toFixed(1), pos=dv>=0;
+    const w=Math.round(Math.abs(dv)/maxAbs*46);
+    const lbl=countryLabel(d);
+    return `<div class="divbar-row">
+      <div class="divbar-lbl" title="${lbl}">${lbl}</div>
+      <div class="divbar-track">
+        <div class="divbar-center"></div>
+        <div class="divbar-fill ${pos?'pos':'neg'}" style="width:${w}%;background:${pos?'#F59E0B':'#64748B'}"></div>
+      </div>
+      <div class="divbar-val" style="color:${pos?'#F59E0B':'#94A3B8'}">${sign(dv)}${Math.round(dv)}</div>
+    </div>`;
+  }).join('');
+}
+
+// ── DETAIL TABLE ──────────────────────────────────────────────────────────
+function renderTable(){
+  const D=data();
+  document.getElementById('detail-table').innerHTML=D.map(d=>{
+    const rvdp=((d.ra-d.rp)/d.rp*100), hrD=d.ha-d.hp, nhrD=d.na-d.np;
+    const hrciD=+(d.hria-d.hrip).toFixed(2), tciD=+(d.tcia-d.tcip).toFixed(2);
+    const fteD=Math.round(d.fa-d.fp);
+    return `<tr>
+      <td><span class="pill" style="background:${grpCol(d.g)}33;color:${grpCol(d.g)}">${d.g}</span></td>
+      <td>${countryLabel(d)}</td>
+      <td>€${fmt(d.rp/1000,1)}K</td>
+      <td>€${fmt(d.ra/1000,1)}K</td>
+      <td class="${deltaClass(rvdp,false)}">${sign(rvdp)}${fmt(rvdp,1)}%</td>
+      <td>€${fmt(d.ha/1000,1)}K</td>
+      <td class="${deltaClass(hrD,true)}">${sign(hrD)}€${fmt(Math.abs(hrD)/1000,1)}K</td>
+      <td>€${fmt(d.na/1000,1)}K</td>
+      <td class="${deltaClass(nhrD,true)}">${sign(nhrD)}€${fmt(Math.abs(nhrD)/1000,1)}K</td>
+      <td>${fmt(d.hria,2)}%</td>
+      <td class="${deltaClass(hrciD,true)}">${sign(hrciD)}${fmt(hrciD,2)}pp</td>
+      <td>${fmt(d.tcia,2)}%</td>
+      <td class="${deltaClass(tciD,true)}">${sign(tciD)}${fmt(tciD,2)}pp</td>
+      <td>${Math.round(d.fa)}</td>
+      <td class="${deltaClass(fteD,true)}">${sign(fteD)}${fteD}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderAll(){
+  if(!RAW.length) return; // wait for CSV to load
+  updateCountryDropdown();
+  renderKPIs(); renderCIBars(); renderRevDots(); renderGrpPills();
+  renderFTEBars(); renderCostBreakdown(); renderScatter();
+  renderP2CI(); renderP2Rev(); renderP2Split(); renderP2FTE(); renderTable();
+}
+
+// ── CONTROLS ─────────────────────────────────────────────────────────────
+function switchPage(n){
+  document.querySelectorAll('.page').forEach((p,i)=>p.classList.toggle('active',i===n));
+  document.querySelectorAll('.tab').forEach((t,i)=>t.classList.toggle('active',i===n));
+}
+function setGroup(g,btn){
+  GROUP=g; COUNTRY='ALL';
+  document.querySelectorAll('.filterbar .fbtn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  updateCountryDropdown();
+  renderAll();
+}
+function setCountry(val){
+  COUNTRY=val;
+  renderAll();
+}
+function setCIMode(m,btn){
+  CI_MODE=m;
+  document.getElementById('btn-hr').classList.toggle('active',m==='hr');
+  document.getElementById('btn-tot').classList.toggle('active',m==='total');
+  renderAll();
+}
+
+// ── CSV LOADING ───────────────────────────────────────────────────────────
+function parseCSV(text){
+  const lines=text.trim().split('\n');
+  const headers=lines[0].split(',').map(h=>h.trim().replace(/^"|"$/g,''));
+  return lines.slice(1).filter(l=>l.trim()).map(line=>{
+    const vals=[]; let cur='', inQ=false;
+    for(let i=0;i<line.length;i++){
+      if(line[i]==='"'){inQ=!inQ}
+      else if(line[i]===','&&!inQ){vals.push(cur.trim());cur=''}
+      else cur+=line[i];
+    }
+    vals.push(cur.trim());
+    const obj={};
+    headers.forEach((h,i)=>obj[h]=vals[i]||'');
+    return obj;
+  });
+}
+
+let _lastGroup = '?';
+let _lastCountry = 'Unknown';
+
+function csvRowToRecord(row){
+  const n=k=>{const v=parseFloat((row[k]||'').replace(/,/g,''));return isNaN(v)?0:v;};
+  const s=k=>(row[k]||'').trim();
+
+  // Handle merged cells — carry forward last seen group/country
+  const grp=s('Group')||s('Category')||s('group')||_lastGroup;
+  const country=s('Country')||s('country')||_lastCountry;
+  _lastGroup=grp;
+  _lastCountry=country;
+
+  const ha=n('HR_Actual_5M'), hp=n('HR_Budget_5M');
+  const na=n('NonHR_Actual_5M'), np=n('NonHR_Budget_5M');
+  const ra=n('Rev_Actual_5M'), rp=n('Rev_Planned_5M');
+
+  // Recalculate CI from costs/revenue (not from pre-stored %)
+  const hria = ra ? ha/ra*100 : n('HR_CI_Actual_5M');
+  const hrip = rp ? hp/rp*100 : n('HR_CI_Planned_5M');
+  const tcia = ra ? (ha+na)/ra*100 : n('Total_CI_Actual_5M');
+  const tcip = rp ? (hp+np)/rp*100 : n('Total_CI_Planned_5M');
+
+  return {
+    g:grp, c:country,
+    mgr:s('Manager')||s('manager')||'',
+    ha, hp, na, np, ra, rp,
+    fa:n('FTE_Actual'), fp:n('FTE_Budget'),
+    hria, hrip, tcia, tcip,
+    hriFY:n('HR_CI_FullYear'), ciTarget:n('CI_Target'),
+    pctFullBudget:n('Pct_FullBudget'), pctAmbition:n('Pct_Ambition'),
+  };
+}
+
+function loadCSV(input){
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=function(e){
+    try{
+      const rows=parseCSV(e.target.result);
+      if(!rows.length) throw new Error('No data rows found');
+      _lastGroup='?'; _lastCountry='Unknown';
+      const records=rows.map(csvRowToRecord).filter(r=>r.ra>0||r.ha>0||r.na>0);
+      if(!records.length) throw new Error('Could not parse any country rows');
+      RAW.length=0; records.forEach(r=>RAW.push(r));
+      const groups=[...new Set(RAW.map(d=>d.g))].sort();
+      updateGroupButtons(groups);
+      GROUP='ALL'; CI_MODE='hr'; COUNTRY='ALL';
+      document.getElementById('upload-status').textContent=`✓ ${file.name} — ${records.length} countries loaded`;
+      document.getElementById('upload-status').className='upload-status ok';
+      document.getElementById('topbar-count').textContent=`${records.length} Countries · Groups ${groups.join(' ')}`;
+      document.getElementById('upload-overlay').classList.add('hidden');
+      document.getElementById('export-btn').style.display='flex';
+      renderAll();
+    } catch(err){
+      document.getElementById('upload-status').textContent=`Error: ${err.message}`;
+      document.getElementById('upload-status').className='upload-status err';
+    }
+  };
+  reader.readAsText(file);
+}
+
+function updateGroupButtons(groups){
+  const bar=document.querySelector('.filterbar .filter-group');
+  bar.innerHTML=`<span class="filter-label">Group</span>
+    <button class="fbtn active" onclick="setGroup('ALL',this)">All</button>`+
+    groups.map(g=>`<button class="fbtn" onclick="setGroup('${g}',this)">Group ${g}</button>`).join('');
+}
+
+function exportWithData(){
+  const rawJSON = JSON.stringify(RAW);
+  const exportScript = _SCRIPT_CONTENT
+    .replace(/const RAW = \[[\s\S]*?\]; \/\/ @@RAW_DATA_MARKER@@/,
+             () => 'const RAW = ' + rawJSON + '; // @@RAW_DATA_MARKER@@');
+  const fullHTML = (_HTML_TEMPLATE + '<scr'+'ipt>' + exportScript + '</scr'+'ipt>\n</body>\n</html>')
+    .replace('class="upload-overlay"', 'class="upload-overlay hidden"')
+    .replace('Demo data loaded — upload your _CLEANED.csv to replace', 'Data embedded — ready to share');
+  const blob = new Blob([fullHTML], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'dashboard_shared.html';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function useDemoData(){
+  document.getElementById('upload-overlay').classList.add('hidden');
+  renderAll();
+}
+
+renderAll();
+if(RAW.length){
+  updateGroupButtons([...new Set(RAW.map(d=>d.g))].sort());
+  document.getElementById('export-btn').style.display='flex';
+}
+</script>
+</body>
+</html>
